@@ -479,7 +479,9 @@ module.exports = class ObsidianSlideGenPlugin extends Plugin {
 		const datePrefix = `${yyyy}-${mm}-${dd}`;
 
 		// 出力PDFファイル名
-		const pdfFilename = `${datePrefix}_${baseName}`;
+		// 安全なファイル名に変換（英数字、ハイフン、アンダースコア、日本語のみ許可し、それ以外は削除）
+		const safeBaseName = baseName.replace(/[^\w\-\u3000-\u303f\u3040-\u309f\u30a0-\u30ff\uff00-\uff9f\u4e00-\u9faf\u3400-\u4dbf]/g, "");
+		const pdfFilename = `${datePrefix}_${safeBaseName}`;
 		const pdfPath = path.join(outDir, pdfFilename + ".pdf");
 
 

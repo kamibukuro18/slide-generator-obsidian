@@ -1,0 +1,12 @@
+# Obsidian
+.obsidian/
+
+# Plugin Data (Secrets)
+**/data.json
+
+# Output
+slides-out/
+
+# System
+.DS_Store
+Thumbs.db
