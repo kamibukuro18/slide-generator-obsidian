@@ -1,0 +1,2 @@
+# slide-generator-obsidian
+
