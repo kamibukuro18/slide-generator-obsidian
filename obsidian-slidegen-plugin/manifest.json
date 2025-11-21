@@ -1,0 +1,10 @@
+{
+  "id": "obsidian-slidegen-plugin",
+  "name": "Obsidian SlideGen Plugin",
+  "version": "1.0.0",
+  "minAppVersion": "1.0.0",
+  "author": "GAIBAKO",
+  "description": "台本 → AIスライドJSON → Marp → PDF をワンボタンで生成するプラグイン",
+  "isDesktopOnly": true,
+  "main": "main.js"
+}
