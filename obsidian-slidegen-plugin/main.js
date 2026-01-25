@@ -362,13 +362,17 @@ module.exports = class ObsidianSlideGenPlugin extends Plugin {
 
 		Object.assign(btn.style, {
 			marginLeft: "8px",
+			marginTop: "4px",
+			marginBottom: "4px",
 			background: "var(--interactive-accent)",
 			color: "white",
 			border: "none",
 			borderRadius: "4px",
-			padding: "4px 10px",
+			padding: "4px 8px",
 			cursor: "pointer",
-			transition: "opacity 0.3s ease"
+			transition: "opacity 0.3s ease",
+			fontWeight: "bold",
+			fontSize: "12px"
 		});
 
 		btn.addEventListener("click", async () => {
