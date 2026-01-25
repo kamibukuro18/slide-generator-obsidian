@@ -15,6 +15,7 @@ const delay = (ms) => new Promise(res => setTimeout(res, ms));
 // スライド生成 System Prompt
 // =========================
 const SLIDE_SYSTEM_PROMPT = `
+SVGは使わず、画像生成に統一する。"mode": "svg" は出力しない。
 あなたはプレゼンテーションスライド作成のエキスパートです。
 与えられた台本のセリフ1つに対して、最も効果的なスライドタイプを選択し、JSON形式で出力してください。
 
@@ -112,7 +113,8 @@ const SLIDE_SYSTEM_PROMPT = `
 
 ### 3. illustrations(イラスト・図解スライド)
 
-**使用目的**: 図・イラスト・グラフ・写真、または図解(SVG)のビジュアル素材で説明する
+**使用目的**: 図・イラスト・グラフ・写真などのビジュアル素材で説明する
+
 
 **使用条件**:
 - 図やイラストへの明示的な言及（例: 「この図を見てください」「図で表すと」）
@@ -122,7 +124,6 @@ const SLIDE_SYSTEM_PROMPT = `
 **トリガーキーワード**:
 - 「図」「イラスト」「グラフ」「チャート」「写真」
 - 「見てください」「表すと」「視覚的に」「ビジュアル」
-- 「構造」「仕組み」「関係」「フロー」「プロセス」(図解=SVG が適している文脈）
 
 ---
 
@@ -130,7 +131,7 @@ const SLIDE_SYSTEM_PROMPT = `
 illustrations の image オブジェクトでは **"url" を絶対に書かない**。  
 "description" のみを記述する。  
 URL は生成後にプラグイン側で自動挿入される。
-
+titleは20文字程度で簡潔に。
 description は **20文字以内で簡潔に**。
 
 **例:OK**
@@ -150,21 +151,16 @@ description は **20文字以内で簡潔に**。
 
 ---
 
-## 【重要な仕様 2:SVG自動判定モード】  
 以下の語が description に含まれる場合、  
-**"mode": "svg"** を必ず付けてください。
 
-**SVG 化キーワード：**
 - 構造 / 仕組み / 関係図  
 - フロー / プロセス  
 - 図解  
 - ブロック図 / 図式化 / チャート
 
-例(SVGを使うべきケース):
 {
   "image": {
     "description": "入力→隠れ→出力の構造図",
-    "mode": "svg"
   }
 }
 
@@ -188,7 +184,6 @@ description は **20文字以内で簡潔に**。
       {
         "image": {
           "description": "画像の説明文",
-          "mode": "svg" ← 任意（図解の場合のみ）
         }
       }
     ]
@@ -216,7 +211,6 @@ description は **20文字以内で簡潔に**。
 
 ---
 
-## 出力例（図解 → SVG パターン）
 {
   "type": "illustrations",
   "reference": "データが入力層から隠れ層、出力層へと流れる仕組みを見てください。",
@@ -227,7 +221,6 @@ description は **20文字以内で簡潔に**。
       {
         "image": {
           "description": "入力→隠れ→出力のプロセス図",
-          "mode": "svg"
         }
       }
     ]
@@ -456,7 +449,6 @@ module.exports = class ObsidianSlideGenPlugin extends Plugin {
 		// 一つのオブジェクトにまとめる
 		const slideJson = { slides };
 
-		// 画像・SVG生成
 		await this.generateAssets(slideJson);
 
 		// JSON→Marp Markdown
@@ -487,6 +479,8 @@ module.exports = class ObsidianSlideGenPlugin extends Plugin {
 
 		// Marp用Markdownを保存
 		const mdPath = path.join(outDir, pdfFilename + ".md");
+		removeIfExists(mdPath);
+		removeIfExists(pdfPath);
 		fs.writeFileSync(mdPath, marpMd);
 
 		new Notice("Markdown生成完了 → PDF出力中…");
@@ -655,7 +649,6 @@ ${sectionText}
 
 
 	// ===============================================
-	// ② 画像＆SVG生成
 	// ===============================================
 	async generateAssets(slideJson) {
 		const root = this.app.vault.adapter.getBasePath();
@@ -675,11 +668,6 @@ ${sectionText}
 				}
 			}
 
-			if (slide.type === "svg") {
-				if (!slide.props.svgCode) {
-					slide.props.svgCode = await this.generateSVG(slide.reference);
-				}
-			}
 		}
 	}
 
@@ -699,7 +687,7 @@ ${sectionText}
 				model: "gpt-image-1",
 				prompt: prompt,
 				size: "1536x1024",
-				quality: "high"//law or medium or high
+				quality: "medium"//law or medium or high
 			})
 		});
 
@@ -724,30 +712,6 @@ ${sectionText}
 
 
 
-	// ===============================================
-	// SVG生成
-	// ===============================================
-	async generateSVG(description) {
-		const apiKey = this.settings.openaiApiKey;
-
-		const response = await fetch("https://api.openai.com/v1/chat/completions", {
-			method: "POST",
-			headers: {
-				Authorization: `Bearer ${apiKey}`,
-				"Content-Type": "application/json"
-			},
-			body: JSON.stringify({
-				model: "gpt-5.1",
-				messages: [
-					{ role: "system", content: "指定内容をSVGコードに変換してください。" },
-					{ role: "user", content: description }
-				]
-			})
-		});
-
-		const json = await response.json();
-		return json.choices[0].message.content;
-	}
 
 	// ===============================================
 	// ③ JSON → Marp MD
@@ -874,17 +838,20 @@ section {
 
 				md += "\n---\n";
 			}
-
-			if (slide.type === "svg") {
-				md += `## ${slide.props.title || "SVG図"}\n\n`;
-				md += `\`\`\`html\n${slide.props.svgCode}\n\`\`\`\n\n---\n`;
-			}
 		}
 
+		// Remove trailing slide separator to avoid a blank page.
+		md = md.replace(/\n---\n\s*$/, "\n");
 		return md;
 	}
 
 };
+
+function removeIfExists(filePath) {
+	if (fs.existsSync(filePath)) {
+		fs.unlinkSync(filePath);
+	}
+}
 
 function detectImagePattern(slide) {
 	const list = slide.props.list || slide.props.illustrations || [];
@@ -1198,20 +1165,6 @@ h2 {
   font-size: 1.2rem;
   max-width: 100%;
   text-align: center;
-}
-</style>
-`,
-
-	"svg": `
-<style scoped>
-section {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-pre {
-  background: #222;
-  color: #fff;
 }
 </style>
 `,
